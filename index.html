@@ -162,60 +162,17 @@ const WHATSAPP_NUMBER = "919906786291"; // country code + number, digits only (9
 const SHOP_NAME = "Lone Crafts";
 /* Products. To add one: copy a line, give it a NEW article number.
    Add photos by putting files in an "images" folder and setting img:"images/yourfile.jpg" */
-let P = [
- // [article no, category, name, short description, colour, img]
- ["LC-SHW-001","Shawls","Pure Pashmina Shawl","Fine, warm and light. Plain with hand-hemmed edges.","#4b2e5a",""],
- ["LC-SHW-002","Shawls","Kani Weave Shawl","Hand-woven kani with traditional motifs.","#a63a1f",""],
- ["LC-SHW-003","Shawls","Sozni Embroidered Shawl","Needle-embroidered borders in fine thread.","#1f4e4a",""],
- ["LC-SHW-004","Shawls","Kashmiri Wool Stole","Soft everyday stole in a woollen blend.","#7a5c3e",""],
- ["LC-SUT-001","Suits","Aari Work Suit","Three-piece unstitched set with aari embroidery.","#8a2f52",""],
- ["LC-SUT-002","Suits","Tilla Embroidered Suit","Gold-thread tilla work, unstitched fabric.","#2f3e6e",""],
- ["LC-SUT-003","Suits","Phulkari-Style Wool Suit","Winter wool suit with floral embroidery.","#b35a1f",""],
- ["LC-SAR-001","Sarees","Kashmiri Embroidered Saree","Soft saree with hand-worked paisley border.","#a63a1f",""],
- ["LC-SAR-002","Sarees","Pashmina Blend Saree","Light drape with a delicate woven pallu.","#4b2e5a",""],
- ["LC-SAR-003","Sarees","Tilla Border Saree","Festive saree with a gold tilla border.","#1f4e4a",""],
- ["LC-DRY-001","Dry Fruits","Mamra Almonds","Rich Kashmiri almonds. Sold in 250 g / 500 g / 1 kg.","#9a6b3a",""],
- ["LC-DRY-002","Dry Fruits","Kashmiri Walnuts","Fresh kernels, light in colour. 250 g / 500 g / 1 kg.","#7a5c3e",""],
- ["LC-DRY-003","Dry Fruits","Dried Apricots","Naturally sweet and soft. 250 g / 500 g / 1 kg.","#d98e04",""],
- ["LC-DRY-004","Dry Fruits","Dry Figs (Anjeer)","Chewy and sweet. 250 g / 500 g.","#6b4a5e",""],
- ["LC-KES-001","Kesar","Pampore Kesar","Deep-red saffron threads. 1 g / 5 g / 10 g.","#c4372a",""],
- ["LC-KES-002","Kesar","Kesar Gift Box","Saffron packed for gifting.","#c4372a",""]
-].map(a=>({id:a[0],cat:a[1],name:a[2],desc:a[3],color:a[4],img:a[5]}));
-let P_SHARED_SOURCE=P;
-const PRODUCTS_CSV="https://docs.google.com/spreadsheets/d/e/2PACX-1vR-JzRVAFn6o-3a1jyLlQV2az4yY2cOYSN8XH9ofBq0rkT2YQzS249HcTIUn6KN19mQSTvr_UkFHfJt/pub?output=csv";
-function parseCSV(text){
-  const rows=[],re=/\s*(?:,|\r?\n|$)\s*|\r?\n/g;
-  let row=[],field="",quoted=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(c=='"' ){if(quoted&&text[i+1]=='"'){field+='"';i++}else quoted=!quoted}
-    else if(c==','&&!quoted){row.push(field);field=""}
-    else if((c=='\n'||c=='\r')&&!quoted){if(c=='\r'&&text[i+1]=='\n')i++;row.push(field);rows.push(row);row=[];field=""}
-    else field+=c;
-  }
-  if(field||row.length){row.push(field);rows.push(row)}
-  return rows.filter(r=>r.some(v=>v.trim()));
-}
+let P=[];
+const CATALOG_API="https://script.google.com/macros/s/AKfycbznFP7qLMzL-hkGGmPjEpHKcFa4sJsWH7g1iso30P0eLuJ_twXLfEgCtpfg9oqusrkm/exec";
 async function loadSharedProducts(){
   try{
-    const response=await fetch(PRODUCTS_CSV,{cache:"no-store"});
+    const response=await fetch(CATALOG_API,{method:"POST",body:JSON.stringify({action:"publicCatalog"}) ,cache:"no-store"});
     if(!response.ok)return;
-    const rows=parseCSV(await response.text());
-    if(rows.length<2)return;
-    const headers=rows.shift().map(v=>v.trim().toLowerCase());
-    const col=(...names)=>headers.findIndex(h=>names.some(n=>h.includes(n)));
-    const article=col("article"),name=col("name","title"),category=col("categ"),photo=col("photo","image");
-    if(article<0||name<0)return;
-    const shared=rows.map(r=>({
-      id:(r[article]||"").trim(),
-      cat:category>=0?(r[category]||"Other").trim():"Other",
-      name:(r[name]||"").trim(),
-      desc:(r[col("description","short")]||"").trim(),
-      color:"#4b2e5a",
-      img:photo>=0?(r[photo]||"").trim().split(/[\s,]+/)[0]:""
-    })).filter(p=>p.id&&p.name);
-    if(shared.length){P_SHARED_SOURCE=P=shared;renderChips();renderGrid();sync()}
-  }catch(e){/* Keep the built-in catalog when the shared sheet is unavailable. */}
+    const data=await response.json();
+    if(!Array.isArray(data.catalog))return;
+    P=data.catalog.filter(p=>p.id&&p.name&&!p.out);
+    renderChips();renderGrid();sync();
+  }catch(e){$("#grid").innerHTML='<p class="empty">The catalog could not be loaded. Please try again later.</p>';}
 }
 
 /* ============ APP ============ */
