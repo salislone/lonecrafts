@@ -164,7 +164,7 @@ const WHATSAPP_NUMBER = "919906786291"; // country code + number, digits only (9
 const SHOP_NAME = "Lone Crafts";
 /* Products. To add one: copy a line, give it a NEW article number.
    Add photos by putting files in an "images" folder and setting img:"images/yourfile.jpg" */
-const P = [
+let P = [
  // [article no, category, name, short description, colour, img]
  ["LC-SHW-001","Shawls","Pure Pashmina Shawl","Fine, warm and light. Plain with hand-hemmed edges.","#4b2e5a",""],
  ["LC-SHW-002","Shawls","Kani Weave Shawl","Hand-woven kani with traditional motifs.","#a63a1f",""],
@@ -183,6 +183,42 @@ const P = [
  ["LC-KES-001","Kesar","Pampore Kesar","Deep-red saffron threads. 1 g / 5 g / 10 g.","#c4372a",""],
  ["LC-KES-002","Kesar","Kesar Gift Box","Saffron packed for gifting.","#c4372a",""]
 ].map(a=>({id:a[0],cat:a[1],name:a[2],desc:a[3],color:a[4],img:a[5]}));
+let P_SHARED_SOURCE=P;
+const PRODUCTS_CSV="https://docs.google.com/spreadsheets/d/e/2PACX-1vR-JzRVAFn6o-3a1jyLlQV2az4yY2cOYSN8XH9ofBq0rkT2YQzS249HcTIUn6KN19mQSTvr_UkFHfJt/pub?output=csv";
+function parseCSV(text){
+  const rows=[],re=/\s*(?:,|\r?\n|$)\s*|\r?\n/g;
+  let row=[],field="",quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(c=='"' ){if(quoted&&text[i+1]=='"'){field+='"';i++}else quoted=!quoted}
+    else if(c==','&&!quoted){row.push(field);field=""}
+    else if((c=='\n'||c=='\r')&&!quoted){if(c=='\r'&&text[i+1]=='\n')i++;row.push(field);rows.push(row);row=[];field=""}
+    else field+=c;
+  }
+  if(field||row.length){row.push(field);rows.push(row)}
+  return rows.filter(r=>r.some(v=>v.trim()));
+}
+async function loadSharedProducts(){
+  try{
+    const response=await fetch(PRODUCTS_CSV,{cache:"no-store"});
+    if(!response.ok)return;
+    const rows=parseCSV(await response.text());
+    if(rows.length<2)return;
+    const headers=rows.shift().map(v=>v.trim().toLowerCase());
+    const col=(...names)=>headers.findIndex(h=>names.some(n=>h.includes(n)));
+    const article=col("article"),name=col("name","title"),category=col("categ"),photo=col("photo","image");
+    if(article<0||name<0)return;
+    const shared=rows.map(r=>({
+      id:(r[article]||"").trim(),
+      cat:category>=0?(r[category]||"Other").trim():"Other",
+      name:(r[name]||"").trim(),
+      desc:(r[col("description","short")]||"").trim(),
+      color:"#4b2e5a",
+      img:photo>=0?(r[photo]||"").trim().split(/[\s,]+/)[0]:""
+    })).filter(p=>p.id&&p.name);
+    if(shared.length){P_SHARED_SOURCE=P=shared;renderChips();renderGrid();sync()}
+  }catch(e){/* Keep the built-in catalog when the shared sheet is unavailable. */}
+}
 
 /* ============ APP ============ */
 const $=s=>document.querySelector(s);
@@ -269,4 +305,7 @@ $("#clear").onclick=()=>{cart={};sync()};
 $("#wishBtn").onclick=()=>{onlyWish=!onlyWish;toast(onlyWish?"Showing saved items":"Showing all items");renderChips();renderGrid();if(onlyWish)document.getElementById("shop").scrollIntoView()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
 const chat=`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello "+SHOP_NAME+", I have a question.")}`;
-$("#fab").href=chat;$("#chatLink").href=chat;$("#fab").target=$("#chatLink").target="_b
+$("#fab").href=chat;$("#chatLink").href=chat;$("#fab").target=$("#chatLink").target="_blank";
+renderChips();renderGrid();sync();window.__ready=true;
+loadSharedProducts();
+</script></body></html>
