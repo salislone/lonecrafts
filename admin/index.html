@@ -206,10 +206,24 @@ return`<div class="ih"><div><h2>${esc(p.bn)}</h2><small>${esc(p.ba)}<br>${esc(p.
 <div style="display:flex;gap:14px;align-items:flex-end;margin-top:12px;justify-content:space-between"><div>${p.bb?"<b>Payment details</b><br>"+esc(p.bb)+"<br>":""}${p.bt?"<small>"+esc(p.bt)+"</small>":""}</div><div id="qr" style="text-align:center"></div><div style="text-align:center;min-width:120px"><br><br>______________<br><small>Authorised signatory</small></div></div>
 <p style="text-align:center;border-top:2px solid #d98e04;margin-top:14px;padding-top:6px;color:#4b2e5a"><b>Thank you for shopping with ${esc(p.bn)}!</b></p>`}
 /* products */
-async function loadProducts(){try{const d=await api("get");products=(d.catalog||[]).map(p=>({id:p.id,name:p.name,cat:p.cat,img:p.img,out:p.out})).filter(p=>p.name);$("#pl").innerHTML=products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");drawProducts()}catch(e){$("#plist").textContent="Could not load products: "+e.message}}
+async function loadProducts(){try{const d=await api("get");products=(d.catalog||[]).map(p=>({id:p.id,name:p.name,cat:p.cat,desc:p.desc||"",color:p.color||"#4b2e5a",img:p.img||"",out:!!p.out})).filter(p=>p.name);$("#pl").innerHTML=products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");drawProducts()}catch(e){$("#plist").textContent="Could not load products: "+e.message}}
 const PH="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-function drawProducts(){const t=$("#ps").value.toLowerCase(),l=products.filter(p=>(p.id+p.name+p.cat).toLowerCase().includes(t));$("#plist").innerHTML=l.length?l.map(p=>`<div class="row">${p.img?`<img class="pi" src="${PH}" data-id="${esc(did(p.img))}" data-src="${esc(p.img)}" data-big="${esc(p.img)}" alt="">`:""}<div><b>${esc(p.name)}</b><br><small>${esc(p.id)} · ${esc(p.cat)}</small></div>${p.out?'<span class="tag">Out of stock</span>':""}</div>`).join(""):"No products found.";hyd($("#plist"))}
-$("#plist").onclick=e=>{if(e.target.dataset.big)viewer([e.target.dataset.big])};$("#ps").oninput=drawProducts;$("#rP").onclick=loadProducts;$("#addP").onclick=()=>toast("Add or edit products in the connected Google Sheet.");
+function drawProducts(){const t=$("#ps").value.toLowerCase(),l=products.filter(p=>(p.id+p.name+p.cat).toLowerCase().includes(t));$("#plist").innerHTML=l.length?l.map(p=>`<div class="row">${p.img?`<img class="pi" src="${PH}" data-id="${esc(did(p.img))}" data-src="${esc(p.img)}" data-big="${esc(p.img)}" alt="">`:""}<div><b>${esc(p.name)}</b><br><small>${esc(p.id)} · ${esc(p.cat)}</small></div><button class="o sm" data-pe="${esc(p.id)}">Edit</button><button class="${p.out?"g":"rd"} sm" data-pstock="${esc(p.id)}">${p.out?"Mark in stock":"Mark sold out"}</button></div>`).join(""):"No products found.";hyd($("#plist"))}
+async function editProduct(existing){
+ const p=existing||{id:"",name:"",cat:"",desc:"",color:"#4b2e5a",img:"",out:false};
+ const id=prompt("Article number",p.id);if(id===null)return;
+ const name=prompt("Product name",p.name);if(name===null)return;
+ const cat=prompt("Category",p.cat);if(cat===null)return;
+ const desc=prompt("Description",p.desc||"");if(desc===null)return;
+ const color=prompt("Card colour (hex)",p.color||"#4b2e5a");if(color===null)return;
+ const img=prompt("Image URL (optional)",p.img||"");if(img===null)return;
+ if(!id.trim()||!name.trim()){toast("Article number and name are required");return}
+ try{await api("saveCatalog",{product:{id:id.trim(),name:name.trim(),cat:cat.trim(),desc:desc.trim(),color:color.trim()||"#4b2e5a",img:img.trim(),out:!!p.out}});toast(existing?"Product updated ✓":"Product added ✓");await loadProducts()}catch(e){alert("Could not save product: "+e.message)}
+}
+$("#plist").onclick=e=>{if(e.target.dataset.big)viewer([e.target.dataset.big]);if(e.target.dataset.pe)editProduct(products.find(p=>p.id===e.target.dataset.pe));if(e.target.dataset.pstock){
+ const p=products.find(x=>x.id===e.target.dataset.pstock);if(!p)return;
+ api("saveCatalog",{product:{...p,out:!p.out}}).then(()=>{toast(p.out?"Marked in stock":"Marked sold out");loadProducts()}).catch(e=>alert("Could not update stock: "+e.message));
+}};$("#ps").oninput=drawProducts;$("#rP").onclick=loadProducts;$("#addP").onclick=()=>editProduct();
 /* payments */
 async function loadPay(){fpay=[];refresh();drawPay();home()}
 function drawPay(){const q=$("#ys").value.toLowerCase(),l=AP.filter(p=>{const b=bills.find(x=>x.no.toLowerCase()===p.bill.toLowerCase());return[p.name,p.bill,b?b.cust.name:"",p.amt,p.ref,p.note,p.mode,iso(p.date)].join(" ").toLowerCase().includes(q)});
