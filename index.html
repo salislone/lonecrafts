@@ -164,15 +164,17 @@ const SHOP_NAME = "Lone Crafts";
    Add photos by putting files in an "images" folder and setting img:"images/yourfile.jpg" */
 let P=[];
 const CATALOG_API="https://script.google.com/macros/s/AKfycbznFP7qLMzL-hkGGmPjEpHKcFa4sJsWH7g1iso30P0eLuJ_twXLfEgCtpfg9oqusrkm/exec";
+let catalogState="loading";
 async function loadSharedProducts(){
   try{
     const response=await fetch(CATALOG_API,{method:"POST",body:JSON.stringify({action:"publicCatalog"}) ,cache:"no-store"});
-    if(!response.ok)return;
+    if(!response.ok){catalogState="error";renderGrid();return}
     const data=await response.json();
-    if(!Array.isArray(data.catalog))return;
+    if(!Array.isArray(data.catalog)){catalogState="error";renderGrid();return}
     P=data.catalog.filter(p=>p.id&&p.name&&!p.out);
+    catalogState=P.length?"ready":"empty";
     renderChips();renderGrid();sync();
-  }catch(e){$("#grid").innerHTML='<p class="empty">The catalog could not be loaded. Please try again later.</p>';}
+  }catch(e){catalogState="error";renderGrid();}
 }
 
 /* ============ APP ============ */
@@ -193,6 +195,18 @@ function renderChips(){
 }
 function renderGrid(){
   const t=term.trim().toLowerCase();
+  if(catalogState==="loading"){
+    $("#grid").innerHTML='<p class="empty">Loading catalog…</p>';
+    return;
+  }
+  if(catalogState==="error"){
+    $("#grid").innerHTML='<p class="empty">The catalog could not be loaded. Please try again later.</p>';
+    return;
+  }
+  if(catalogState==="empty"){
+    $("#grid").innerHTML='<p class="empty">No products are currently available.</p>';
+    return;
+  }
   const list=P.filter(p=>(onlyWish?wish.includes(p.id):(cat==="All"||p.cat===cat))&&(!t||(p.name+" "+p.id+" "+p.cat).toLowerCase().includes(t)));
   $("#grid").innerHTML=list.length?list.map(p=>`<article class="card">${artHTML(p)}<div class="info"><span class="an">${p.id}</span><h3>${p.name}</h3><p>${p.desc}</p>
    <div class="row" data-row="${p.id}">${rowIn(p.id)}</div></div></article>`).join("")
