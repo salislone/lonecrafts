@@ -284,10 +284,19 @@ Using Cloudflare's free/cheap tiers:
 - Verify Tigris permissions
 
 **Admin login fails?**
-- Verify ADMIN_PASSWORD secret matches exactly
-- Check: `wrangler secret list`
+- In GitHub, add the required values under **Settings → Environments → production → Environment secrets**. The deployment workflow writes them to the production Worker environment.
+- Required: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ADMIN_PASSWORD`, `JWT_SECRET`, `TIGRIS_ENDPOINT_URL`, `TIGRIS_ACCESS_KEY_ID`, `TIGRIS_SECRET_ACCESS_KEY`, and `TIGRIS_BUCKET`.
+- Optional: `WHATSAPP_NUMBER` and `WHATSAPP_NUMBER_ADDITIONAL`.
+- After changing secrets, run **Actions → Cloudflare Deployment → Run workflow** on `main` or `master`. Check the deployment logs for the production Worker secret-upload step.
+- If the password was changed, use the exact current `ADMIN_PASSWORD` value. Do not include extra spaces or quote characters unless they are part of the password.
 
 See [DEVELOPMENT.md](./DEVELOPMENT.md#troubleshooting) for more help.
+
+### Tigris object storage
+
+Product image uploads use Tigris S3-compatible object storage; product/customer/billing records and app hosting remain on Cloudflare. Set `TIGRIS_ENDPOINT_URL` to `https://t3.storage.dev`, and use the Tigris access key, secret key, and bucket name from the Tigris console. These are deployed as secrets to the production Worker by the GitHub Actions workflow. Product images are intended for the public catalog, so enable public read access for the image bucket; never store private documents in that bucket.
+
+The production Worker serves both the storefront and API at `https://lonecrafts.salone.workers.dev`. Moving images to Tigris does not move the Worker or D1 database off Cloudflare. If you want to stop using Cloudflare entirely, those hosting/database pieces must also be migrated separately.
 
 ## 📋 Development Workflow
 
@@ -337,3 +346,5 @@ For issues and questions:
 **👉 Start with [GETTING_STARTED.md](./GETTING_STARTED.md) for next steps.**
 
 The system is production-ready and waiting for you to launch!
+
+<!-- Pages rebuild 2026-12-26 -->
