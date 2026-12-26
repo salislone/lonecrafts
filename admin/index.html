@@ -41,7 +41,21 @@ label{font-size:.75rem;font-weight:700;color:#6b6475;display:block;margin-top:6p
 <label>Discount ₹ (applied after tax)</label><input id="disc" type="number" min="0" value="0"></div>
 <div class="card" id="tot"></div><div class="bar"><button class="o" id="prev">Preview</button><button class="g" id="save">Save bill</button><button class="o" id="cancel" hidden>Cancel edit</button></div></section>
 <section id="t-pay" hidden><div class="bar"><button class="g" id="newP">+ New payment</button><input id="ys" type="search" placeholder="Search name, bill no., amount, UTR, date"><button class="o" id="rY">Refresh</button></div><div class="card" id="paysum" style="padding:10px"></div><div class="card" id="paylist"></div></section>
-<section id="t-prod" hidden><div class="bar"><input id="ps" type="search" placeholder="Search products"><button id="addP">+ Add product</button><button class="o" id="rP">Refresh</button></div><div class="card" id="plist"></div></section>
+<section id="t-prod" hidden><div class="bar"><input id="ps" type="search" placeholder="Search products"><button id="addP">+ Add product</button><button class="o" id="rP">Refresh</button></div>
+<div class="card" id="peditor" hidden>
+<h3 id="pet">Add product</h3>
+<div class="grid">
+<div><label>Article number *</label><input id="pe_id"></div>
+<div><label>Product name *</label><input id="pe_name"></div>
+<div><label>Category</label><input id="pe_cat"></div>
+<div><label>Card colour</label><input id="pe_color" type="color" value="#4b2e5a"></div>
+</div>
+<label>Description</label><textarea id="pe_desc" rows="3"></textarea>
+<label>Product image (jpg, jpeg, png, gif, webp or other image)</label><input id="pe_image" type="file" accept="image/*">
+<small id="pe_current"></small>
+<label><input id="pe_out" type="checkbox" style="width:auto"> Sold out</label>
+<div class="bar"><button class="g" id="pesave">Save product</button><button class="o" id="pecancel">Cancel</button></div>
+</div><div class="card" id="plist"></div></section>
 <section id="t-set" hidden><div class="card"><h3>Business profile</h3><p style="font-size:.85rem;color:#6b6475">Enter once. It fills every new bill. You can edit it any time.</p><div id="pf"></div><button id="sp" style="margin-top:10px">Save profile</button></div>
 <div class="card"><h3>Tools</h3><div class="bar"><button class="o" id="chk">Check connection</button><button class="o" id="exb">Download bills (CSV)</button><button class="o" id="exa">Full backup (JSON)</button></div><small id="chkr"></small></div></section>
 </main></div>
@@ -70,7 +84,7 @@ if(!b.taxes){const base=b.taxable!=null?b.taxable:(b.sub-(b.disc||0)),gst=b.gst|
 b.pays=b.pays||[];b.v=3;return b}
 let tok="",exp=0,profile=ls("lc_prof",{}),bills=ls("lc_bills",[]).map(norm),ver=ls("lc_ver",{}),mpay=ls("lc_mpay",[]),products=[],fpay=[],AP=[],items=[],taxes=[],editNo=null,cur=null,pm=null;
 const persist=()=>{sv("lc_prof",profile);sv("lc_bills",bills);sv("lc_ver",ver);sv("lc_mpay",mpay)};
-const FIELDS=[["bn","Business name"],["ba","Address"],["bp","Phone"],["be","Email"],["bg","GSTIN"],["bs","State"],["bb","Bank details"],["bu","UPI ID (QR on bill)"],["bx","Bill prefix (e.g. LC)"],["bt","Terms (printed on bill)"]],PFX=["LC","AT","RK","MR"];
+const FIELDS=[["bn","Business name"],["ba","Address"],["bp","Phone 1"],["bp2","Phone 2"],["be","Email"],["bg","GSTIN"],["bs","State"],["bb","Bank details"],["bu","UPI ID (QR on bill)"],["bx","Bill prefix (e.g. LC)"],["bt","Terms (printed on bill)"]],PFX=["LC","AT","RK","MR"];
 function words(n){const a="One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen".split(" "),b="_ _ Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split(" "),t=n=>n<20?a[n-1]||"":b[n/10|0]+(n%10?" "+a[n%10-1]:""),h=n=>(n>99?a[(n/100|0)-1]+" Hundred"+(n%100?" ":""):"")+t(n%100);let s="";const cr=n/1e7|0,lk=(n/1e5|0)%100,th=(n/1e3|0)%100,r=n%1000;if(cr)s+=t(cr)+" Crore ";if(lk)s+=t(lk)+" Lakh ";if(th)s+=t(th)+" Thousand ";if(r)s+=h(r);return(s.trim()||"Zero")+" Rupees Only"}
 function csv(t){const R=[];let r=[],f="",q=0;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){t[i+1]=='"'?(f+='"',i++):q=0}else f+=c}else if(c=='"')q=1;else if(c==','){r.push(f);f=""}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=""}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R.filter(x=>x.some(y=>y.trim()))}
 async function sheet(u){const response=await fetch(u,{cache:"no-cache"});if(!response.ok)throw new Error("Google Sheets returned HTTP "+response.status);const R=csv(await response.text());if(R.length<1)throw new Error("empty sheet");const h=R[0].map(x=>x.trim().toLowerCase());return{rows:R.slice(1),col:(...k)=>h.findIndex(x=>k.some(y=>x.includes(y)))}}
@@ -198,7 +212,7 @@ else if(d.a==="can"){b.cancelled=b.cancelled?0:1;try{await put(b)}catch(x){keepL
 $("#ivx").onclick=()=>{$("#iv").hidden=true;home();if(!$("#t-bill").hidden&&!editNo&&$("#iv").dataset.n!=="DRAFT"){newBill();show("home")}};$("#ivp").onclick=()=>print();
 $("#ivw").onclick=()=>{const b=bills.find(x=>x.no===$("#iv").dataset.n)||build("DRAFT"),dr=b.no==="DRAFT";open("https://wa.me/"+wa(b.cust.phone)+"?text="+encodeURIComponent(`Hello ${b.cust.name}, your invoice ${b.no} from ${b.biz.bn||"Lone Crafts"} is ${m(b.total)}.${!dr&&balOf(b)>0.5?"\nBalance due: "+m(balOf(b)):""}\nThank you!${b.biz.bb?"\nPayment: "+b.biz.bb:""}`),"_blank")};
 function inv(b){const p=b.biz||profile,dr=b.no==="DRAFT",pd=dr?0:paidOf(b),rows=b.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n?"<small><b>"+esc(r.p||"LC")+"-"+esc(r.n)+"</b></small> ":""}${esc(r.d)}${r.h?"<br><small>HSN "+esc(r.h)+"</small>":""}</td><td>${r.q-(r.x||0)}${r.x?`<br><small>${r.x} returned</small>`:""}</td><td>${m(r.r)}</td><td>${m(r.t)}</td></tr>`).join(""),tl=(b.taxes||[]).map(t=>`<div><span>${esc(t.n)} @ ${t.p}%</span><span>${m(t.a)}</span></div>`).join("");
-return`<div class="ih"><div><h2>${esc(p.bn)}</h2><small>${esc(p.ba)}<br>${esc(p.bp)} ${esc(p.be)}<br>GSTIN: ${esc(p.bg)}</small></div><div style="text-align:right"><span class="ib">TAX INVOICE</span><br><br>No: <b>${esc(b.no)}</b><br>Date: ${esc(b.date)}</div></div>${b.cancelled?'<p style="color:#a63a1f;font-weight:700;text-align:center;font-size:18px">CANCELLED</p>':""}
+return`<div class="ih"><div><h2>${esc(p.bn)}</h2><small>${esc(p.ba)}<br>${esc(p.bp)}${p.bp2?" / "+esc(p.bp2):""}<br>${esc(p.be)}<br>GSTIN: ${esc(p.bg)}</small></div><div style="text-align:right"><span class="ib">TAX INVOICE</span><br><br>No: <b>${esc(b.no)}</b><br>Date: ${esc(b.date)}</div></div>${b.cancelled?'<p style="color:#a63a1f;font-weight:700;text-align:center;font-size:18px">CANCELLED</p>':""}
 <div style="padding:12px 4px"><small>BILL TO</small><br><b style="font-size:15px">${esc(b.cust.name)}</b><br>${esc(b.cust.addr)}<br>${esc(b.cust.phone)}${b.cust.gstin?" · GSTIN: "+esc(b.cust.gstin):""}</div>
 <table><tr><th>#</th><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>${rows}</table>
 <div class="tb"><div><span>Subtotal</span><span>${m(b.sub)}</span></div>${tl}${b.disc?`<div><span>Discount</span><span>−${m(b.disc)}</span></div>`:""}<div><span>Round off</span><span>${m(b.round)}</span></div><div class="gt"><span>TOTAL</span><span>${m(b.total)}</span></div>${pd?`<div><span>Paid</span><span>${m(pd)}</span></div><div><b>Balance due</b><b>${m(Math.max(0,b.total-pd))}</b></div>`:""}</div>
@@ -209,21 +223,33 @@ return`<div class="ih"><div><h2>${esc(p.bn)}</h2><small>${esc(p.ba)}<br>${esc(p.
 async function loadProducts(){try{const d=await api("get");products=(d.catalog||[]).map(p=>({id:p.id,name:p.name,cat:p.cat,desc:p.desc||"",color:p.color||"#4b2e5a",img:p.img||"",out:!!p.out})).filter(p=>p.name);$("#pl").innerHTML=products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");drawProducts()}catch(e){$("#plist").textContent="Could not load products: "+e.message}}
 const PH="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 function drawProducts(){const t=$("#ps").value.toLowerCase(),l=products.filter(p=>(p.id+p.name+p.cat).toLowerCase().includes(t));$("#plist").innerHTML=l.length?l.map(p=>`<div class="row">${p.img?`<img class="pi" src="${PH}" data-id="${esc(did(p.img))}" data-src="${esc(p.img)}" data-big="${esc(p.img)}" alt="">`:""}<div><b>${esc(p.name)}</b><br><small>${esc(p.id)} · ${esc(p.cat)}</small></div><button class="o sm" data-pe="${esc(p.id)}">Edit</button><button class="${p.out?"g":"rd"} sm" data-pstock="${esc(p.id)}">${p.out?"Mark in stock":"Mark sold out"}</button></div>`).join(""):"No products found.";hyd($("#plist"))}
-async function editProduct(existing){
- const p=existing||{id:"",name:"",cat:"",desc:"",color:"#4b2e5a",img:"",out:false};
- const id=prompt("Article number",p.id);if(id===null)return;
- const name=prompt("Product name",p.name);if(name===null)return;
- const cat=prompt("Category",p.cat);if(cat===null)return;
- const desc=prompt("Description",p.desc||"");if(desc===null)return;
- const color=prompt("Card colour (hex)",p.color||"#4b2e5a");if(color===null)return;
- const img=prompt("Image URL (optional)",p.img||"");if(img===null)return;
- if(!id.trim()||!name.trim()){toast("Article number and name are required");return}
- try{await api("saveCatalog",{product:{id:id.trim(),name:name.trim(),cat:cat.trim(),desc:desc.trim(),color:color.trim()||"#4b2e5a",img:img.trim(),out:!!p.out}});toast(existing?"Product updated ✓":"Product added ✓");await loadProducts()}catch(e){alert("Could not save product: "+e.message)}
+let editingProduct=null;
+function openProductEditor(p){
+ editingProduct=p||null;$("#peditor").hidden=false;$("#pet").textContent=p?"Edit product":"Add product";
+ $("#pe_id").value=p?p.id:"";$("#pe_name").value=p?p.name:"";$("#pe_cat").value=p?p.cat:"";
+ $("#pe_desc").value=p?p.desc||"":"";$("#pe_color").value=p&&/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#4b2e5a";
+ $("#pe_out").checked=!!(p&&p.out);$("#pe_image").value="";$("#pe_current").textContent=p&&p.img?"Current image: "+p.img:"No image uploaded";
+ $("#pe_id").focus();
 }
-$("#plist").onclick=e=>{if(e.target.dataset.big)viewer([e.target.dataset.big]);if(e.target.dataset.pe)editProduct(products.find(p=>p.id===e.target.dataset.pe));if(e.target.dataset.pstock){
+$("#pecancel").onclick=()=>{$("#peditor").hidden=true;editingProduct=null};
+$("#pesave").onclick=async()=>{
+ const id=$("#pe_id").value.trim(),name=$("#pe_name").value.trim();
+ if(!id||!name){toast("Article number and name are required");return}
+ const file=$("#pe_image").files[0];
+ if(file&&!/^image\//i.test(file.type)){toast("Please choose an image file");return}
+ if(file&&file.size>10*1024*1024){toast("Image must be 10 MB or smaller");return}
+ let image=null;
+ if(file){image={name:file.name,type:file.type||"application/octet-stream",base64:(await new Promise((resolve,reject)=>{const r=new FileReader;r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=reject;r.readAsDataURL(file)}))}}
+ $("#pesave").disabled=true;
+ try{
+  await api("saveCatalog",{product:{id,name,cat:$("#pe_cat").value.trim(),desc:$("#pe_desc").value.trim(),color:$("#pe_color").value,out:$("#pe_out").checked,img:editingProduct?editingProduct.img:""},image});
+  $("#peditor").hidden=true;editingProduct=null;toast("Product saved ✓");await loadProducts();
+ }catch(e){alert("Could not save product: "+e.message)}finally{$("#pesave").disabled=false}
+};
+$("#plist").onclick=e=>{if(e.target.dataset.big)viewer([e.target.dataset.big]);if(e.target.dataset.pe)openProductEditor(products.find(p=>p.id===e.target.dataset.pe));if(e.target.dataset.pstock){
  const p=products.find(x=>x.id===e.target.dataset.pstock);if(!p)return;
  api("saveCatalog",{product:{...p,out:!p.out}}).then(()=>{toast(p.out?"Marked in stock":"Marked sold out");loadProducts()}).catch(e=>alert("Could not update stock: "+e.message));
-}};$("#ps").oninput=drawProducts;$("#rP").onclick=loadProducts;$("#addP").onclick=()=>editProduct();
+}};$("#ps").oninput=drawProducts;$("#rP").onclick=loadProducts;$("#addP").onclick=()=>openProductEditor();
 /* payments */
 async function loadPay(){fpay=[];refresh();drawPay();home()}
 function drawPay(){const q=$("#ys").value.toLowerCase(),l=AP.filter(p=>{const b=bills.find(x=>x.no.toLowerCase()===p.bill.toLowerCase());return[p.name,p.bill,b?b.cust.name:"",p.amt,p.ref,p.note,p.mode,iso(p.date)].join(" ").toLowerCase().includes(q)});
